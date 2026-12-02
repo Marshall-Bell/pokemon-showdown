@@ -17,7 +17,10 @@ export const Formats: import('../sim/dex-formats').FormatList = [
 			// NatDex Mod: every Pokémon (all 1025, not just those in Scarlet/Violet), plus past moves/items.
 			'Obtainable', 'NatDex Mod', '!Obtainable Abilities', 'Team Preview', 'Species Clause',
 			'!! EV Limit = 0', 'HP Percentage Mod', 'Cancel Mod', 'Endless Battle Clause',
-			'Default Level = 50', 'Max Level = 50',
+			// Teams are validated as level 100 and battle at 50 (as in VGC). Many legendaries and
+			// Paradox Pokémon only exist from events at level 52-100, so a hard Max Level 50 would
+			// make them illegal.
+			'Adjust Level = 50',
 		],
 		// Host-managed ability bans are enforced by the draft app (and, from Phase 2,
 		// re-checked against the draft record). Keep this list empty by design.
