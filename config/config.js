@@ -460,7 +460,18 @@ exports.autolockdown = true;
  * Logging in this way will make you considered an unregistered user and grant
  * no authority. You cannot log into a trusted (g+/r%) user account this way.
  */
-exports.noguestsecurity = true;
+exports.noguestsecurity = false;
+
+/**
+ * draftbattle - hand-off from the Draft Battle app (server/chat-plugins/draftbattle.ts).
+ *   secret: shared with the app (DRAFT_SHOWDOWN_SECRET); signs tickets and server-to-server calls.
+ *   appUrl: where this server reaches the draft app's API.
+ * Players sign in through tickets from the app, so guests can't claim names (noguestsecurity off).
+ */
+exports.draftbattle = {
+	secret: process.env.DRAFT_SHOWDOWN_SECRET || 'dev-only-insecure-secret',
+	appUrl: process.env.DRAFT_APP_URL || 'http://localhost:3001',
+};
 
 /**
  * tourroom - specify a room to receive tournament announcements (defaults to
