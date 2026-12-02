@@ -113,24 +113,33 @@ export const commands: Chat.ChatCommands = {
 	draftlogin(target, room, user, connection) {
 		const ticket = verifyTicket(target);
 		if (!ticket) return this.errorReply('Your battle link has expired. Reload the draft page to get a new one.');
-		const userid = toID(ticket.name);
-		if (user.id !== userid) {
-			// Treat app-vouched players as registered so a refresh merges back into the
-			// same user (and their battle slot) instead of being "name taken".
-			const ok = user.handleRename(ticket.name, userid, false, '2');
-			if (!ok) return this.errorReply(`Could not sign you in as ${ticket.name}.`);
-		}
-		const entry = pending.get(ticket.match) ?? { users: {} };
-		entry.users[ticket.side] = userid;
-		pending.set(ticket.match, entry);
-		if (entry.roomid) {
-			// After a merge the original `user` object is destroyed; look the player up again.
-			const battleRoom = Rooms.get(entry.roomid);
-			if (battleRoom) return Users.get(userid)?.joinRoom(battleRoom.roomid, connection);
-		}
-		void tryStart(ticket.match);
+		// Renaming can merge this user into an existing one and destroy it. Doing that while
+		// Showdown is still working through this user's chat queue crashes processChatQueue
+		// (users.ts reads this.chatQueue after Chat.parse), so finish the login afterwards.
+		setImmediate(() => completeLogin(ticket, connection));
 	},
 };
+
+function completeLogin(ticket: Ticket, connection: Connection) {
+	const user = connection.user;
+	if (!user) return; // disconnected meanwhile
+	const userid = toID(ticket.name);
+	if (user.id !== userid) {
+		// Treat app-vouched players as registered so a refresh merges back into the
+		// same user (and their battle slot) instead of being "name taken".
+		const ok = user.handleRename(ticket.name, userid, false, '2');
+		if (!ok) return connection.popup(`Could not sign you in as ${ticket.name}.`);
+	}
+	const entry = pending.get(ticket.match) ?? { users: {} };
+	entry.users[ticket.side] = userid;
+	pending.set(ticket.match, entry);
+	if (entry.roomid) {
+		// After a merge the original `user` object is destroyed; look the player up again.
+		const battleRoom = Rooms.get(entry.roomid);
+		if (battleRoom) return Users.get(userid)?.joinRoom(battleRoom.roomid, connection);
+	}
+	void tryStart(ticket.match);
+}
 
 export const handlers: Chat.Handlers = {
 	onBattleEnd(battle, winner) {
