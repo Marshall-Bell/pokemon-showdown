@@ -1,0 +1,25 @@
+// Draft Battle formats for randomizer.vizerver.com.
+// Merged into the format list by sim/dex-formats.ts (mergeFormatLists).
+// See ../../docs or the repo root CLAUDE.md for the overall design.
+
+export const Formats: import('../sim/dex-formats').FormatList = [
+	{
+		section: "Draft Battle",
+		column: 1,
+	},
+	{
+		name: "[Gen 9] Draft Battle",
+		desc: `Drafted Pok&eacute;mon with drafted abilities. Level 50, no EVs, all IVs 31.`,
+		mod: 'gen9',
+		// Challenge-only for now: our app will create rooms directly in Phase 2.
+		searchShow: false,
+		ruleset: [
+			'Obtainable', '!Obtainable Abilities', 'Team Preview', 'Species Clause',
+			'!! EV Limit = 0', 'HP Percentage Mod', 'Cancel Mod', 'Endless Battle Clause',
+			'Default Level = 50', 'Max Level = 50',
+		],
+		// Host-managed ability bans are enforced by the draft app (and, from Phase 2,
+		// re-checked against the draft record). Keep this list empty by design.
+		banlist: [],
+	},
+];
