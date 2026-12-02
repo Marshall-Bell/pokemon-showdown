@@ -1,6 +1,7 @@
 /config/*
 !/config/formats.ts
 !/config/custom-formats.ts
+!/config/config.js
 !/config/config-example.js
 /logs/**/*
 /test/modlogs
