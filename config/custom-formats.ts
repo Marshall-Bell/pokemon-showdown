@@ -9,12 +9,13 @@ export const Formats: import('../sim/dex-formats').FormatList = [
 	},
 	{
 		name: "[Gen 9] Draft Battle",
-		desc: `Drafted Pok&eacute;mon with drafted abilities. Level 50, no EVs, all IVs 31.`,
+		desc: `Drafted Pok&eacute;mon (National Dex) with drafted abilities. Level 50, no EVs, all IVs 31.`,
 		mod: 'gen9',
 		// Challenge-only for now: our app will create rooms directly in Phase 2.
 		searchShow: false,
 		ruleset: [
-			'Obtainable', '!Obtainable Abilities', 'Team Preview', 'Species Clause',
+			// NatDex Mod: every Pokémon (all 1025, not just those in Scarlet/Violet), plus past moves/items.
+			'Obtainable', 'NatDex Mod', '!Obtainable Abilities', 'Team Preview', 'Species Clause',
 			'!! EV Limit = 0', 'HP Percentage Mod', 'Cancel Mod', 'Endless Battle Clause',
 			'Default Level = 50', 'Max Level = 50',
 		],
