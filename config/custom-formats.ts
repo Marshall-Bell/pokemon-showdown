@@ -66,9 +66,11 @@ const draftBattle = {
 		if (!mods) return;
 		const problems: string[] = [];
 		const name = set.species;
-		const allow = mods.moveAllowList ? new Set([...mods.moveAllowList, ...(mods.extraMoves ?? [])]) : null;
+		const allow = mods.moveAllowList ? new Set(mods.moveAllowList) : null;
 		for (const id of set.moves) {
 			const move = this.dex.moves.get(id);
+			// Granted moves (illegal moves) ignore every move restriction below.
+			if (mods.extraMoves?.includes(move.id)) continue;
 			if (mods.bannedMoveTypes?.includes(move.type)) {
 				problems.push(`${name} can't use ${move.type}-type moves like ${move.name} (draft effect).`);
 			}
