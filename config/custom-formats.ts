@@ -27,6 +27,8 @@ interface DraftMods {
 	noItem?: boolean;
 	/** Must hold exactly this item (id). */
 	forcedItem?: string;
+	/** Must use exactly this nature (id). */
+	forcedNature?: string;
 	/** Can't switch out by choice. */
 	trapped?: boolean;
 	/** Fusion lobbies: what the fusion is made of and its possible abilities (absent when the host hides fusions). */
@@ -81,6 +83,9 @@ const draftBattle = {
 		}
 		if (mods.maxMoves && set.moves.length > mods.maxMoves) problems.push(`${name} can only have ${mods.maxMoves} moves (draft effect).`);
 		if (mods.noItem && set.item) problems.push(`${name} can't hold an item (draft effect).`);
+		if (mods.forcedNature && this.toID(set.nature) !== mods.forcedNature) {
+			problems.push(`${name} must use a ${this.dex.natures.get(mods.forcedNature).name} nature (draft effect).`);
+		}
 		if (mods.forcedItem && this.toID(set.item) !== mods.forcedItem) {
 			problems.push(`${name} must hold ${this.dex.items.get(mods.forcedItem).name} (draft effect).`);
 		}
