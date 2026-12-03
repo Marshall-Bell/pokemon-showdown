@@ -31,6 +31,8 @@ interface DraftMods {
 	forcedNature?: string;
 	/** Can't switch out by choice. */
 	trapped?: boolean;
+	/** Stat stages on its first switch-in each battle. */
+	boosts?: Partial<Record<'atk' | 'def' | 'spa' | 'spd', number>>;
 	/** Fusion lobbies: what the fusion is made of and its possible abilities (absent when the host hides fusions). */
 	fusion?: { parents: [string, string], abilities?: string[] };
 }
@@ -123,6 +125,11 @@ const draftBattle = {
 		if (mods.baseStats && pokemon.species.name === (mods.species ?? pokemon.species.name)) {
 			const s = pokemon.species.baseStats;
 			this.add('-draftstats', pokemon, `${s.hp}/${s.atk}/${s.def}/${s.spa}/${s.spd}/${s.spe}`);
+		}
+		// Wheel stat stages: once per battle, on the first switch-in.
+		if (mods.boosts && !pokemon.m.draftBoosted) {
+			pokemon.m.draftBoosted = true;
+			this.boost(mods.boosts, pokemon, pokemon);
 		}
 		// Our client logs "X is a fusion of A + B" the first time and shows it in tooltips.
 		if (mods.fusion) {
