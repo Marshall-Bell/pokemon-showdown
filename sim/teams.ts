@@ -216,11 +216,22 @@ export const Teams = new class Teams {
 		if (!buf) return null;
 		if (typeof buf !== 'string') return buf;
 		if (buf.startsWith('[') && buf.endsWith(']')) {
+			let parsed: any;
 			try {
-				buf = this.pack(JSON.parse(buf));
+				parsed = JSON.parse(buf);
+				buf = this.pack(parsed);
 			} catch {
 				return null;
 			}
+			// Draft Battle: keep per-Pokémon changes from the draft (`draftMods`), which the
+			// packed format can't carry. Read by config/custom-formats.ts.
+			const sets = this.unpack(buf);
+			if (sets && Array.isArray(parsed)) {
+				parsed.forEach((p, i) => {
+					if (p?.draftMods && sets[i]) (sets[i] as any).draftMods = p.draftMods;
+				});
+			}
+			return sets;
 		}
 
 		const team = [];

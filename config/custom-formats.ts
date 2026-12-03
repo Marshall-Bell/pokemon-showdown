@@ -1,6 +1,26 @@
 // Draft Battle formats for randomizer.vizerver.com.
 // Merged into the format list by sim/dex-formats.ts (mergeFormatLists).
-// See ../../docs or the repo root CLAUDE.md for the overall design.
+// See the repo root CLAUDE.md for the overall design.
+
+/**
+ * Per-Pokémon changes from the draft (challenges like Gambling or Fusion), attached to a
+ * set as `draftMods` by the draft app and carried through Teams.unpack (sim/teams.ts patch).
+ * Levels are applied by the hand-off plugin after validation (the validator resets them).
+ */
+interface DraftMods {
+	/** The species these stats/types belong to; they don't apply to other formes (e.g. after Mega Evolution). */
+	species?: string;
+	/** Final base stats (absolute values). */
+	baseStats?: { hp: number, atk: number, def: number, spa: number, spd: number, spe: number };
+	types?: string[];
+	level?: number;
+	/** Move ids allowed outside the learnset. */
+	extraMoves?: string[];
+	/** Move types this Pokémon may not use. */
+	bannedMoveTypes?: string[];
+}
+
+const draftMods = (set: any): DraftMods | undefined => set?.draftMods;
 
 export const Formats: import('../sim/dex-formats').FormatList = [
 	{
@@ -11,7 +31,7 @@ export const Formats: import('../sim/dex-formats').FormatList = [
 		name: "[Gen 9] Draft Battle",
 		desc: `Drafted Pok&eacute;mon (National Dex) with drafted abilities. Level 50, no EVs, all IVs 31.`,
 		mod: 'gen9',
-		// Challenge-only for now: our app will create rooms directly in Phase 2.
+		// Battles are created by the draft app through the hand-off plugin, not from the ladder.
 		searchShow: false,
 		ruleset: [
 			// NatDex Mod: every Pokémon (all 1025, not just those in Scarlet/Violet), plus past moves/items.
@@ -24,8 +44,54 @@ export const Formats: import('../sim/dex-formats').FormatList = [
 			// make them illegal.
 			'Adjust Level = 50',
 		],
-		// Host-managed ability bans are enforced by the draft app (and, from Phase 2,
-		// re-checked against the draft record). Keep this list empty by design.
+		// Host-managed ability bans are enforced by the draft app. Keep this list empty by design.
 		banlist: [],
+
+		// ---- draft changes: validation
+		checkCanLearn(move, species, lsetData, set) {
+			// Moves granted by the draft (e.g. an illegal-move roll) skip the learnset check.
+			if (draftMods(set)?.extraMoves?.includes(move.id)) return null;
+			return this.checkCanLearn(move, species, lsetData, set);
+		},
+		onValidateSet(set) {
+			const banned = draftMods(set)?.bannedMoveTypes;
+			if (!banned?.length) return;
+			const problems: string[] = [];
+			for (const id of set.moves) {
+				const move = this.dex.moves.get(id);
+				if (banned.includes(move.type)) {
+					problems.push(`${set.species} can't use ${move.type}-type moves like ${move.name} (draft effect).`);
+				}
+			}
+			return problems;
+		},
+
+		// ---- draft changes: battle
+		onModifySpecies(species, target, source, effect) {
+			const mods = draftMods(target?.set);
+			if (!mods || (!mods.baseStats && !mods.types?.length)) return;
+			if (effect && ['imposter', 'transform'].includes(effect.id)) return;
+			if (mods.species && species.name !== mods.species) return;
+			const changed = this.dex.deepClone(species);
+			if (mods.baseStats) {
+				changed.baseStats = { ...changed.baseStats, ...mods.baseStats };
+				changed.bst = Object.values(changed.baseStats as Record<string, number>).reduce((a, b) => a + b, 0);
+			}
+			if (mods.types?.length) changed.types = [...mods.types];
+			return changed;
+		},
+		onSwitchIn(pokemon) {
+			const mods = draftMods(pokemon.set);
+			if (!mods) return;
+			// Tell clients about the changes: types through the standard typechange message
+			// (shown by every client), base stats through our client's -draftstats message.
+			if (mods.types?.length && pokemon.species.name === (mods.species ?? pokemon.species.name)) {
+				this.add('-start', pokemon, 'typechange', pokemon.getTypes(true).join('/'), '[silent]');
+			}
+			if (mods.baseStats && pokemon.species.name === (mods.species ?? pokemon.species.name)) {
+				const s = pokemon.species.baseStats;
+				this.add('-draftstats', pokemon, `${s.hp}/${s.atk}/${s.def}/${s.spa}/${s.spd}/${s.spe}`);
+			}
+		},
 	},
 ];

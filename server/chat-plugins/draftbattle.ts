@@ -17,6 +17,7 @@
  * Config (config/config.js): exports.draftbattle = { secret, appUrl }.
  */
 import * as crypto from 'crypto';
+import { Teams } from '../../sim/teams';
 
 interface Ticket { v: 1, match: string, side: 'p1' | 'p2', name: string, exp: number }
 interface MatchInfo { format: string, p1: { name: string, team: string }, p2: { name: string, team: string } }
@@ -88,7 +89,17 @@ async function tryStart(matchId: string) {
 			if (result.charAt(0) !== '1') {
 				throw new Error(`${info[side].name}'s team was rejected: ${result.slice(1).replace(/\n/g, ' ')}`);
 			}
-			teams.push(result.slice(1));
+			// The validator returns a packed team, which drops each Pokémon's draft changes
+			// and resets levels to 50. Put both back from the app's JSON team (same order).
+			const original = Teams.unpack(info[side].team) || [];
+			const validated = Teams.unpack(result.slice(1)) || [];
+			validated.forEach((set, i) => {
+				const mods = (original[i] as any)?.draftMods;
+				if (!mods) return;
+				(set as any).draftMods = mods;
+				if (mods.level) set.level = mods.level;
+			});
+			teams.push(JSON.stringify(validated));
 		}
 		const room = Rooms.createBattle({
 			format: info.format,
