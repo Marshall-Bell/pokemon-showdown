@@ -28,6 +28,8 @@ interface DraftMods {
 	forcedItem?: string;
 	/** Can't switch out by choice. */
 	trapped?: boolean;
+	/** Fusion lobbies: what the fusion is made of and its possible abilities (absent when the host hides fusions). */
+	fusion?: { parents: [string, string], abilities?: string[] };
 }
 
 const draftMods = (set: any): DraftMods | undefined => set?.draftMods;
@@ -118,6 +120,10 @@ export const Formats: import('../sim/dex-formats').FormatList = [
 			if (mods.baseStats && pokemon.species.name === (mods.species ?? pokemon.species.name)) {
 				const s = pokemon.species.baseStats;
 				this.add('-draftstats', pokemon, `${s.hp}/${s.atk}/${s.def}/${s.spa}/${s.spd}/${s.spe}`);
+			}
+			// Our client logs "X is a fusion of A + B" the first time and shows it in tooltips.
+			if (mods.fusion) {
+				this.add('-draftfusion', pokemon, mods.fusion.parents[0], mods.fusion.parents[1], (mods.fusion.abilities ?? []).join(', '));
 			}
 		},
 	},
