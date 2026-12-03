@@ -18,6 +18,16 @@ interface DraftMods {
 	extraMoves?: string[];
 	/** Move types this Pokémon may not use. */
 	bannedMoveTypes?: string[];
+	/** Only these moves (plus extraMoves), e.g. level-up moves only. */
+	moveAllowList?: string[];
+	/** Moves with listed base power at or above this are banned. */
+	banBasePowerFrom?: number;
+	maxMoves?: number;
+	noItem?: boolean;
+	/** Must hold exactly this item (id). */
+	forcedItem?: string;
+	/** Can't switch out by choice. */
+	trapped?: boolean;
 }
 
 const draftMods = (set: any): DraftMods | undefined => set?.draftMods;
@@ -54,14 +64,25 @@ export const Formats: import('../sim/dex-formats').FormatList = [
 			return this.checkCanLearn(move, species, lsetData, set);
 		},
 		onValidateSet(set) {
-			const banned = draftMods(set)?.bannedMoveTypes;
-			if (!banned?.length) return;
+			const mods = draftMods(set);
+			if (!mods) return;
 			const problems: string[] = [];
+			const name = set.species;
+			const allow = mods.moveAllowList ? new Set([...mods.moveAllowList, ...(mods.extraMoves ?? [])]) : null;
 			for (const id of set.moves) {
 				const move = this.dex.moves.get(id);
-				if (banned.includes(move.type)) {
-					problems.push(`${set.species} can't use ${move.type}-type moves like ${move.name} (draft effect).`);
+				if (mods.bannedMoveTypes?.includes(move.type)) {
+					problems.push(`${name} can't use ${move.type}-type moves like ${move.name} (draft effect).`);
 				}
+				if (allow && !allow.has(move.id)) problems.push(`${name} can only use level-up moves; ${move.name} isn't one (draft effect).`);
+				if (mods.banBasePowerFrom && move.basePower >= mods.banBasePowerFrom) {
+					problems.push(`${name} can't use moves with ${mods.banBasePowerFrom}+ base power like ${move.name} (draft effect).`);
+				}
+			}
+			if (mods.maxMoves && set.moves.length > mods.maxMoves) problems.push(`${name} can only have ${mods.maxMoves} moves (draft effect).`);
+			if (mods.noItem && set.item) problems.push(`${name} can't hold an item (draft effect).`);
+			if (mods.forcedItem && this.toID(set.item) !== mods.forcedItem) {
+				problems.push(`${name} must hold ${this.dex.items.get(mods.forcedItem).name} (draft effect).`);
 			}
 			return problems;
 		},
@@ -79,6 +100,12 @@ export const Formats: import('../sim/dex-formats').FormatList = [
 			}
 			if (mods.types?.length) changed.types = [...mods.types];
 			return changed;
+		},
+		// Runs after everything else (Shed Shell frees at -10), so nothing can undo it.
+		onTrapPokemonPriority: -100,
+		onTrapPokemon(pokemon) {
+			// "Can't switch out": absolute (no Ghost-type or Shed Shell escape). Pivot moves still work.
+			if (draftMods(pokemon.set)?.trapped) pokemon.trapped = true;
 		},
 		onSwitchIn(pokemon) {
 			const mods = draftMods(pokemon.set);
