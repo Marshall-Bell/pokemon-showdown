@@ -157,7 +157,10 @@ export const handlers: Chat.Handlers = {
 		const matchId = roomToMatch.get(battle.roomid);
 		if (!matchId) return;
 		const side = battle.p1?.id === winner ? 'p1' : battle.p2?.id === winner ? 'p2' : null;
-		notify({ type: 'ended', match: matchId, roomid: battle.roomid, winner: side });
+		// The full log (exact HP for both sides) lets the app work out KOs, damage and the like.
+		let log: string | undefined;
+		try { log = battle.room.getLog(-1); } catch {}
+		notify({ type: 'ended', match: matchId, roomid: battle.roomid, winner: side, log });
 		roomToMatch.delete(battle.roomid);
 		pending.delete(matchId);
 	},
