@@ -69,6 +69,9 @@ const draftBattle = {
 		'Belue Berry', 'Cornn Berry', 'Durin Berry', 'Magost Berry', 'Nanab Berry', 'Nomel Berry',
 		'Pamtre Berry', 'Rabuta Berry', 'Razz Berry', 'Spelon Berry', 'Watmel Berry', 'Wepear Berry',
 		'Mail', 'Old Amber',
+		// Legends Z-A Mega abilities: Showdown marks them Future but implements them fully. Mega Draft
+		// offers them with their Mega's stats, and they join every lobby's ability pool.
+		'Aura Guard', 'Dragonize', 'Eelevate', 'Fire Mane', 'Mega Sol', 'Piercing Drill', 'Special Order', 'Spicy Spray',
 	],
 
 	// ---- draft changes: validation
