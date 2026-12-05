@@ -58,6 +58,18 @@ const draftBattle = {
 	],
 	// Host-managed ability bans are enforced by the draft app. Keep this list empty by design.
 	banlist: [],
+	// Every historical item. NatDex Mod only allows items that were legal in Gen 7, which leaves
+	// out the type Gems (all but Normal Gem) and the Gen 2-3 items. They all still work in battle.
+	unbanlist: [
+		'Bug Gem', 'Dark Gem', 'Dragon Gem', 'Electric Gem', 'Fairy Gem', 'Fighting Gem', 'Fire Gem',
+		'Flying Gem', 'Ghost Gem', 'Grass Gem', 'Ground Gem', 'Ice Gem', 'Poison Gem', 'Psychic Gem',
+		'Rock Gem', 'Steel Gem', 'Water Gem',
+		'Berry', 'Berserk Gene', 'Bitter Berry', 'Burnt Berry', 'Gold Berry', 'Ice Berry', 'Mint Berry',
+		'Miracle Berry', 'Mystery Berry', 'Pink Bow', 'Polkadot Bow', 'PRZ Cure Berry', 'PSN Cure Berry',
+		'Belue Berry', 'Cornn Berry', 'Durin Berry', 'Magost Berry', 'Nanab Berry', 'Nomel Berry',
+		'Pamtre Berry', 'Rabuta Berry', 'Razz Berry', 'Spelon Berry', 'Watmel Berry', 'Wepear Berry',
+		'Mail', 'Old Amber',
+	],
 
 	// ---- draft changes: validation
 	checkCanLearn(move, species, lsetData, set) {
