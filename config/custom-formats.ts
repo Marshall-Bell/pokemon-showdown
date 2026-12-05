@@ -153,6 +153,29 @@ const draftBattle = {
 	},
 } satisfies FormatData;
 
+/**
+ * Draft League formats (League Plan.md): competitive rules (normal abilities, EVs or Champions
+ * Stat Points), built on upstream's Draft League formats. The league's pool decides which
+ * species exist, so upstream's +CAP / +Unreleased never matter in practice.
+ *
+ * Tera captains: when a league uses them, the app sends every set with
+ * `draftMods.teraCaptain` true or false, and only captains may Terastallize. A league without
+ * Tera appends `@@@Terastal Clause`. Champions has no Tera at all.
+ */
+const draftLeague = (name: string, mod: string, ruleset: string[], gameType?: 'doubles') => ({
+	name,
+	mod,
+	...(gameType ? { gameType } : {}),
+	searchShow: false,
+	challengeShow: false,
+	ruleset,
+	onBegin() {
+		for (const pokemon of this.getAllPokemon()) {
+			if ((pokemon.set as any).draftMods?.teraCaptain === false) pokemon.canTerastallize = null;
+		}
+	},
+} satisfies FormatData);
+
 export const Formats: FormatList = [
 	{ section: 'Draft Battle', column: 1 },
 	draftBattle,
@@ -163,4 +186,17 @@ export const Formats: FormatList = [
 		// The app selects the four battlers. Team Preview only needs to choose leads.
 		ruleset: [...draftBattle.ruleset, 'Min Team Size = 4', 'Max Team Size = 4'],
 	},
+	{ section: 'Draft League', column: 1 },
+	// Scarlet/Violet: EVs, level 100 (4v4 doubles: level 50, bring 6 pick 4).
+	draftLeague('[Gen 9] Draft League', 'gen9', ['[Gen 9] Draft']),
+	draftLeague('[Gen 9] Draft League Doubles', 'gen9', ['[Gen 9] 6v6 Doubles Draft'], 'doubles'),
+	draftLeague('[Gen 9] Draft League 4v4 Doubles', 'gen9', ['[Gen 9] 4v4 Doubles Draft'], 'doubles'),
+	// National Dex: every Pokémon, past moves and items, Mega Stones.
+	draftLeague('[Gen 9] Draft League NatDex', 'gen9', ['[Gen 9] NatDex Draft']),
+	draftLeague('[Gen 9] Draft League NatDex Doubles', 'gen9', ['[Gen 9] NatDex 6v6 Doubles Draft'], 'doubles'),
+	draftLeague('[Gen 9] Draft League NatDex 4v4 Doubles', 'gen9', ['[Gen 9] 4v4 Doubles Draft', '+Unobtainable', '+Past', '!! Min Source Gen = 3'], 'doubles'),
+	// Pokémon Champions: Stat Points (66 total, 32 per stat), IVs 31, level 50, Megas, no Tera.
+	draftLeague('[Gen 9 Champions] Draft League', 'champions', ['[Gen 9 Champions] Draft']),
+	draftLeague('[Gen 9 Champions] Draft League Doubles', 'champions', ['Standard Draft', '!Sleep Clause Mod', '!Evasion Clause'], 'doubles'),
+	draftLeague('[Gen 9 Champions] Draft League 4v4 Doubles', 'champions', ['[Gen 9 Champions] 4v4 Doubles Draft'], 'doubles'),
 ];
