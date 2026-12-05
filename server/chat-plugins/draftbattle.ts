@@ -12,7 +12,10 @@
  *  3. When both sides of a match are connected, we fetch the teams from the app
  *     (signed server-to-server GET), validate them for the format and create the
  *     battle room.
- *  4. When the battle ends we tell the app the winner (signed POST).
+ *  4. When the battle ends we tell the app the winner (signed POST). Events are retried
+ *     with backoff until the app answers (it may be restarting); until the result is
+ *     delivered the finished room stays this match's room, so a reload rejoins it
+ *     instead of starting the game again.
  *
  * Config (config/config.js): exports.draftbattle = { secret, appUrl }.
  */
@@ -21,7 +24,14 @@ import { Teams } from '../../sim/teams';
 
 interface Ticket { v: 1, match: string, side: 'p1' | 'p2', name: string, exp: number }
 interface MatchInfo { format: string, p1: { name: string, team: string }, p2: { name: string, team: string } }
-interface PendingMatch { users: Partial<Record<'p1' | 'p2', ID>>, starting?: boolean, roomid?: RoomID }
+interface PendingMatch { users: Partial<Record<'p1' | 'p2', ID>>, starting?: boolean, roomid?: RoomID, ended?: boolean }
+
+/** Seconds between attempts to deliver an event: about an hour and a half in all. */
+const RETRY_DELAYS = [2, 5, 15, 30, 60, 120, 300, 600, 900, 1800, 1800];
+
+class AppError extends Error {
+	constructor(message: string, readonly status: number) { super(message); }
+}
 
 const pending = new Map<string, PendingMatch>();
 const roomToMatch = new Map<RoomID, string>();
@@ -65,12 +75,29 @@ async function appRequest<T>(method: 'GET' | 'POST', path: string, body?: object
 		},
 		body: body ? payload : undefined,
 	});
-	if (!res.ok) throw new Error(`Draft app ${method} ${path} failed: ${res.status} ${await res.text()}`);
+	if (!res.ok) throw new AppError(`Draft app ${method} ${path} failed: ${res.status} ${await res.text()}`, res.status);
 	return (method === 'GET' ? res.json() : Promise.resolve(null)) as Promise<T>;
 }
 
-function notify(event: object) {
-	appRequest('POST', '/api/showdown/events', event).catch(e => Monitor.warn(`[draftbattle] ${e.message}`));
+/**
+ * Sends an event to the app, retrying while it is unreachable or failing (5xx, 429).
+ * Resolves true once the app took it, false when it refused it (4xx) or we gave up.
+ */
+async function notify(event: { type: string, match: string, [key: string]: unknown }): Promise<boolean> {
+	for (let attempt = 0; ; attempt++) {
+		try {
+			await appRequest('POST', '/api/showdown/events', event);
+			return true;
+		} catch (e: any) {
+			const final = e instanceof AppError && e.status < 500 && e.status !== 429;
+			if (final || attempt >= RETRY_DELAYS.length) {
+				Monitor.warn(`[draftbattle] ${event.type} for ${event.match} not delivered${final ? '' : ' (gave up)'}: ${e.message}`);
+				return false;
+			}
+			if (attempt === 0) Monitor.warn(`[draftbattle] ${event.type} for ${event.match}: ${e.message}; retrying`);
+			await new Promise(resolve => { setTimeout(resolve, RETRY_DELAYS[attempt] * 1000).unref?.(); });
+		}
+	}
 }
 
 async function tryStart(matchId: string) {
@@ -110,10 +137,10 @@ async function tryStart(matchId: string) {
 		if (!room) throw new Error('Showdown refused to start the battle.');
 		entry.roomid = room.roomid;
 		roomToMatch.set(room.roomid, matchId);
-		notify({ type: 'started', match: matchId, roomid: room.roomid });
+		void notify({ type: 'started', match: matchId, roomid: room.roomid });
 	} catch (e: any) {
 		for (const u of [u1, u2]) u.popup(`The battle could not start: ${e.message}`);
-		notify({ type: 'error', match: matchId, message: String(e.message) });
+		void notify({ type: 'error', match: matchId, message: String(e.message) });
 		Monitor.warn(`[draftbattle] start failed for ${matchId}: ${e.message}`);
 	} finally {
 		entry.starting = false;
@@ -148,6 +175,10 @@ function completeLogin(ticket: Ticket, connection: Connection) {
 		// After a merge the original `user` object is destroyed; look the player up again.
 		const battleRoom = Rooms.get(entry.roomid);
 		if (battleRoom) return Users.get(userid)?.joinRoom(battleRoom.roomid, connection);
+		if (entry.ended) return connection.popup('This game is over. The draft page updates as soon as the result is recorded.');
+		// The room vanished before the game ended: start it again.
+		roomToMatch.delete(entry.roomid);
+		delete entry.roomid;
 	}
 	void tryStart(ticket.match);
 }
@@ -160,8 +191,13 @@ export const handlers: Chat.Handlers = {
 		// The full log (exact HP for both sides) lets the app work out KOs, damage and the like.
 		let log: string | undefined;
 		try { log = battle.room.getLog(-1); } catch {}
-		notify({ type: 'ended', match: matchId, roomid: battle.roomid, winner: side, log });
 		roomToMatch.delete(battle.roomid);
-		pending.delete(matchId);
+		const entry = pending.get(matchId);
+		if (entry) entry.ended = true;
+		// Keep the entry (with this room) until the app has the result: a player who reloads
+		// meanwhile rejoins the finished room instead of starting the game over.
+		void notify({ type: 'ended', match: matchId, roomid: battle.roomid, winner: side, log }).then(() => {
+			if (pending.get(matchId) === entry) pending.delete(matchId);
+		});
 	},
 };
